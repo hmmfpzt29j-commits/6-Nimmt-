@@ -4,6 +4,8 @@
 const zufall=n=>{const a=new Uint32Array(1),max=Math.floor(4294967296/n)*n;do crypto.getRandomValues(a);while(a[0]>=max);return a[0]%n};
 const mische=a=>{for(let i=a.length-1;i>0;i--){const j=zufall(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const ochsen=k=>k===55?7:k%11===0?5:k%10===0?3:k%5===0?2:1;
+// Jedes sichtbare Geschehen bekommt eine Nummer, damit alle Handys es genau einmal vorspielen.
+const ev=(S,art,d)=>{S.nr=(S.nr||0)+1;S.ev={nr:S.nr,art,...d}};
 const summe=a=>a.reduce((x,y)=>x+y,0);
 
 function neu(spiel,leute){
@@ -41,8 +43,8 @@ function tick6(S){
   const {s,k}=S.offen[0],p=S.spieler[s],r=reiheFuer(S,k);
   if(r<0){S.phase='reihe';S.wer=s;S.text=p.name+' hat die '+k+' und muss eine Reihe nehmen.';return}
   S.offen.shift();
-  if(S.reihen[r].length>=5)S.text=p.name+' legt die sechste Karte und nimmt '+och(nimm(S,s,r,k))+'.';
-  else{S.reihen[r].push(k);S.text=p.name+' legt die '+k+' an.'}
+  if(S.reihen[r].length>=5){const n=nimm(S,s,r,k);ev(S,'nimmt',{s,k,r,n});S.text=p.name+' legt die sechste Karte und nimmt '+och(n)+'.'}
+  else{S.reihen[r].push(k);ev(S,'legt',{s,k,r});S.text=p.name+' legt die '+k+' an.'}
 }
 
 /* ---------- Flip 7 ---------- */
@@ -57,23 +59,23 @@ function ziehe(S,s,drei){
   const p=S.spieler[s];
   if(!S.stapel.length){S.stapel=mische(S.ablage);S.ablage=[]}
   if(!S.stapel.length){p.status='stopp';S.text='Der Stapel ist leer.';return}
-  const k=S.stapel.pop();S.letzte={s,k,n:(S.letzte?.n||0)+1};
+  const k=S.stapel.pop();S.letzte={s,k,n:(S.letzte?.n||0)+1};ev(S,'zieh',{s,k,was:'karte',flott:S.aufgaben.at(-1)?.a==='geben'});
   if(typeof k==='number'){
     if(zahlen(p).includes(k)){
       const c=p.karten.indexOf('chance');
-      if(c>=0){p.karten.splice(c,1);S.ablage.push('chance',k);S.text='Doppelte '+k+'! Second Chance rettet '+p.name+'.';return}
-      p.karten.push(k);p.status='raus';S.text='Doppelte '+k+'! '+p.name+' hat sich verzockt.';return}
+      if(c>=0){p.karten.splice(c,1);S.ablage.push('chance',k);S.ev.was='rettung';S.text='Doppelte '+k+'! Second Chance rettet '+p.name+'.';return}
+      p.karten.push(k);p.status='raus';S.ev.was='pech';S.text='Doppelte '+k+'! '+p.name+' hat sich verzockt.';return}
     p.karten.push(k);S.text=p.name+' bekommt die '+k+'.';
-    if(zahlen(p).length>=7){p.status='flip7';S.aufgaben=[];S.schluss=true;S.text='Flip 7! '+p.name+' hat sieben verschiedene Zahlen.'}
+    if(zahlen(p).length>=7){p.status='flip7';S.aufgaben=[];S.schluss=true;S.ev.was='flip7';S.text='Flip 7! '+p.name+' hat sieben verschiedene Zahlen.'}
     return}
   if(k==='x2'||k[0]==='+'){p.karten.push(k);S.text=p.name+' bekommt '+(k==='x2'?'×2':k)+'.';return}
   S.text=p.name+' zieht '+NAME[k]+'.';
   if(k==='chance'&&!p.karten.includes('chance')){p.karten.push(k);return}
-  S.ablage.push(k);
+  S.ablage.push(k);S.ev.was='aktion';
   if(k!=='chance'&&drei)drei.spaeter.push(k);else S.aufgaben.push({a:'ziel',s,art:k});
 }
 function treffe(S,a,z){
-  const p=S.spieler[z],v=S.spieler[a.s].name,selbst=z===a.s;
+  const p=S.spieler[z],v=S.spieler[a.s].name,selbst=z===a.s;ev(S,'ziel',{s:a.s,z,k:a.art});
   if(a.art==='frost'){p.status='frost';S.text=selbst?v+' friert sich selbst ein.':v+' friert '+p.name+' ein.'}
   if(a.art==='drei'){S.aufgaben.push({a:'drei',s:z,n:3,spaeter:[]});S.text=p.name+' muss drei Karten nehmen.'}
   if(a.art==='chance'){S.ablage.splice(S.ablage.lastIndexOf('chance'),1);p.karten.push('chance');S.text=v+' schenkt '+p.name+' eine Second Chance.'}
@@ -105,16 +107,18 @@ function zug(S,s,z){
   const p=S.spieler[s];if(!p||!z)return false;
   if(S.phase==='wahl'&&z.a==='karte'){
     if(p.wahl!=null||!p.hand.includes(z.k))return false;p.wahl=z.k;
-    if(S.spieler.every(q=>q.wahl!=null)){S.spieler.forEach(q=>q.hand.splice(q.hand.indexOf(q.wahl),1));S.offen=S.spieler.map((q,i)=>({s:i,k:q.wahl})).sort((a,b)=>a.k-b.k);S.phase='lauf';S.text='Alle decken auf.'}
+    if(S.spieler.every(q=>q.wahl!=null)){S.spieler.forEach(q=>q.hand.splice(q.hand.indexOf(q.wahl),1));S.offen=S.spieler.map((q,i)=>({s:i,k:q.wahl})).sort((a,b)=>a.k-b.k);S.phase='lauf';ev(S,'auf',{});S.text='Alle decken auf.'}
     return true}
-  if(S.phase==='reihe'&&z.a==='reihe'&&s===S.wer&&[0,1,2,3].includes(z.r)){const {k}=S.offen.shift();S.text=p.name+' nimmt '+och(nimm(S,s,z.r,k))+'.';S.phase='lauf';return true}
+  if(S.phase==='reihe'&&z.a==='reihe'&&s===S.wer&&[0,1,2,3].includes(z.r)){const {k}=S.offen.shift(),n=nimm(S,s,z.r,k);ev(S,'nimmt',{s,k,r:z.r,n});S.text=p.name+' nimmt '+och(n)+'.';S.phase='lauf';return true}
   if(S.phase==='zug'&&s===S.am){
     if(z.a==='zieh'){S.phase='lauf';ziehe(S,s);return true}
-    if(z.a==='stopp'&&p.karten.length){p.status='stopp';S.phase='lauf';S.text=p.name+' sichert sich '+wert7(p)+' Punkte.';return true}}
+    if(z.a==='stopp'&&p.karten.length){p.status='stopp';S.phase='lauf';ev(S,'stopp',{s,n:wert7(p)});S.text=p.name+' sichert sich '+wert7(p)+' Punkte.';return true}}
   if(S.phase==='ziel'&&z.a==='ziel'&&s===S.wer&&S.ziele.includes(z.z)){const a=S.aufgaben.pop();S.phase='lauf';treffe(S,a,z.z);return true}
   return false;
 }
 const wartet=(S,s)=>S.phase==='wahl'?S.spieler[s].wahl==null:S.phase==='zug'?S.am===s:(S.phase==='reihe'||S.phase==='ziel')&&S.wer===s;
+// So lange braucht das letzte Ereignis auf dem Bildschirm, in Millisekunden.
+const dauer=S=>{const e=S.ev;if(!e||e.nr===S.gezeigt)return 700;S.gezeigt=e.nr;return e.art==='auf'?1700:e.art==='legt'?1150:e.art==='nimmt'?2700:e.art==='ziel'?1900:e.art==='stopp'?1300:e.was==='karte'?(e.flott?1050:1900):e.was==='aktion'?1800:3300};
 // Zug für Computerspieler und für Leute, die gerade weg sind. Kennt nur, was offen liegt.
 function bot(S,s){
   const p=S.spieler[s];
@@ -129,12 +133,12 @@ function bot(S,s){
 }
 // Was Spieler s sehen darf: fremde Handkarten, verdeckte Karten und der Stapel bleiben auf dem Gastgeber-Handy.
 function sicht(S,s){
-  const o={spiel:S.spiel,runde:S.runde,phase:S.phase,text:S.text,ich:s,sieger:S.sieger,wer:S.phase==='zug'?S.am:S.phase==='reihe'||S.phase==='ziel'?S.wer:-1};
+  const o={ev:S.ev||null,spiel:S.spiel,runde:S.runde,phase:S.phase,text:S.text,ich:s,sieger:S.sieger,wer:S.phase==='zug'?S.am:S.phase==='reihe'||S.phase==='ziel'?S.wer:-1};
   if(S.spiel==='6nimmt'){o.reihen=S.reihen;o.offen=S.offen;o.hand=S.spieler[s]?.hand||[];o.wahl=S.spieler[s]?.wahl??null;
     o.spieler=S.spieler.map(p=>({name:p.name,bot:p.bot,punkte:p.punkte,neu:p.neu||0,jetzt:summe(p.genommen.map(ochsen)),fertig:p.wahl!=null,verlauf:p.verlauf}))}
   else{o.stapel=S.stapel.length;o.letzte=S.letzte;o.art=S.art||'';o.ziele=S.phase==='ziel'?S.ziele:[];
     o.spieler=S.spieler.map(p=>({name:p.name,bot:p.bot,punkte:p.punkte,neu:p.neu||0,jetzt:wert7(p),karten:p.karten,status:p.status,verlauf:p.verlauf}))}
   return o;
 }
-ort.Regeln={neu,rundeStart,tick,zug,bot,wartet,sicht,ochsen,deck7,wert7};
+ort.Regeln={dauer,neu,rundeStart,tick,zug,bot,wartet,sicht,ochsen,deck7,wert7};
 })(typeof window==='undefined'?globalThis:window);
