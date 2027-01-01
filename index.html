@@ -219,9 +219,9 @@ navigator.storage?.persist?.().catch(()=>{});
 // Ältere Spiele ohne eigene Namen bekommen die bisher gespeicherten.
 if(!gast&&N){let neu=false;for(const g of Object.values(games))if(!team(g.namen)){g.namen=N;neu=true}if(neu)try{localStorage.setItem(SK,JSON.stringify(games))}catch(e){}}
 let reihen=[];
-// 6 nimmt: meiste Hornochsen oben, die Leisten rutschen sichtbar an ihren Platz.
+// Meiste Punkte oben, die Leisten rutschen sichtbar an ihren Platz.
 function sortieren(s){
-  const soll=P.slice();if(!G.hoch)soll.sort((a,b)=>(s[b]??-1)-(s[a]??-1)||a-b);
+  const soll=P.slice();soll.sort((a,b)=>(s[b]??-1)-(s[a]??-1)||a-b);
   const neu=soll.map(i=>reihen[i]),ort=$('rennen');if(neu.every((e,i)=>e===ort.children[i]))return;
   const vor=new Map(reihen.map(e=>[e,e.getBoundingClientRect().top]));ort.append(...neu);
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
