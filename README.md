@@ -3,3 +3,4 @@
 Privater Punkteblock, kein Angebot der Verlage. Namen und Spiele bleiben auf dem jeweiligen Gerät.
 Schriften: Bowlby One und Nunito (SIL Open Font License 1.1).
 Gemeinsame Runden: PeerJS (MIT), vermittelt über den öffentlichen PeerJS-Server; die Punkte gehen direkt von Handy zu Handy. QR-Code: qrcode-generator (MIT).
+Online-Partien: online.html, Spiellogik in regeln.js. Das Handy, das den Raum öffnet, mischt und verteilt die Karten.
